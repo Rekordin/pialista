@@ -241,7 +241,7 @@ const errText=e=>ERR[e&&e.code]||(e&&e.code==="not_installed"?"База прог
 // ---------- состояние ----------
 let sched=null,logos={},list=[],tmap=new Map(),tiemap=new Map();
 let ov={auth:INIT?"pending":"none",registered:false,me:null,picks:{},crowd:{},players:0,version:null};
-let board=null,tab="matches",filter="soon",offset=0,fatal="",loaded=false,toastTimer=0,lockH=10,stSig="";
+let board=null,tab="matches",filter="soon",offset=0,fatal="",loaded=false,toastTimer=0,lockH=1,stSig="";
 const queue={},status={};   // status[id]: "saving" | "saved" | "bad"
 
 const nowMs=()=>Date.now()+offset;
