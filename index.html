@@ -87,8 +87,8 @@ h1{font-size:clamp(22px,6.4vw,30px);line-height:1.15;margin:10px 0 8px}
 .lbl em{font-style:normal;color:var(--gold)}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .seg button,.num button{min-height:48px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:15px}
-.num{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-.num button{min-height:42px;font-size:14px}
+.num{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.num button{min-height:46px;font-size:14px;padding:0}
 .seg button.on,.num button.on{background:var(--red2);border-color:var(--red);color:var(--paper)}
 .m-f{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted);min-height:40px}
 .m-f .sv{font-weight:600;color:var(--gold);white-space:nowrap}
@@ -210,7 +210,9 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const OUT={h:"П1",d:"Х",a:"П2"};
 const ROUND_NAMES=["1/8 ФИНАЛА","1/4 ФИНАЛА","ПОЛУФИНАЛ","ФИНАЛ"];
 const GROUPS=["A","B","C","D","E","F"];
-const TOTALS=Array.from({length:12},(_,i)=>i);
+// Тотал — диапазоны голов. v — код, который уходит в базу (101–105, чтобы не путать со старыми точными числами)
+const TOTALS=[{v:101,l:"0–3",min:0,max:3},{v:102,l:"4–6",min:4,max:6},{v:103,l:"7–9",min:7,max:9},{v:104,l:"10–12",min:10,max:12},{v:105,l:"13+",min:13,max:Infinity}];
+const tLabel=v=>{const r=TOTALS.find(x=>x.v===v);return r?r.l:String(v)};
 const MULT=2;
 
 const ERR={
@@ -390,8 +392,8 @@ function pickHtml(m,st){
   return `<div class="pk">
   <div class="lbl"><span>Исход матча</span><em>+1</em></div>
   <div class="seg">${["h","d","a"].map(k=>`<button type="button" class="${p.o===k?"on":""}" data-act="o" data-id="${esc(m.id)}" data-v="${k}">${OUT[k]}</button>`).join("")}</div>
-  <div class="lbl"><span>Тотал голов · точное число</span><em>+1</em></div>
-  <div class="num">${TOTALS.map(n=>`<button type="button" class="${p.t===n?"on":""}" data-act="t" data-id="${esc(m.id)}" data-v="${n}">${n}</button>`).join("")}</div>
+  <div class="lbl"><span>Тотал голов · диапазон</span><em>+1</em></div>
+  <div class="num">${TOTALS.map(r=>`<button type="button" class="${p.t===r.v?"on":""}" data-act="t" data-id="${esc(m.id)}" data-v="${r.v}">${r.l}</button>`).join("")}</div>
   </div>`;
 }
 function footHtml(m,st){
@@ -408,7 +410,7 @@ function crowdHtml(id){
   const c=ov.crowd[id];if(!c||!c.n)return "";
   const pc=k=>Math.round(c[k]*100/c.n);
   const h=pc("h"),d=pc("d"),a=Math.max(0,100-h-d);
-  return `<div class="crowd"><div class="lbl"><span>Как проголосовали</span><span>${c.n} прогн.</span></div><div class="bar" style="margin-top:6px"><i class="h" style="width:${h}%"></i><i class="d" style="width:${d}%"></i><i class="a" style="width:${a}%"></i></div><div class="cl"><span>П1 ${h}%</span><span>Х ${d}%</span><span>П2 ${a}%</span>${c.avg!=null?`<span>ср. тотал ${esc(c.avg)}</span>`:""}</div></div>`;
+  return `<div class="crowd"><div class="lbl"><span>Как проголосовали</span><span>${c.n} прогн.</span></div><div class="bar" style="margin-top:6px"><i class="h" style="width:${h}%"></i><i class="d" style="width:${d}%"></i><i class="a" style="width:${a}%"></i></div><div class="cl"><span>П1 ${h}%</span><span>Х ${d}%</span><span>П2 ${a}%</span></div></div>`;
 }
 function myHtml(m,st){
   const p=ov.picks[m.id];
@@ -416,7 +418,7 @@ function myHtml(m,st){
   if(!p||(!p.o&&p.t==null))return `<div class="my"><span class="lab">Ваш прогноз</span><span style="color:var(--muted)">Вы не делали прогноз на этот матч</span></div>`;
   const played=st==="played";
   const oTag=p.o?`<span class="tag ${played?(p.ook?"ok":"no"):""}">${OUT[p.o]}${played?(p.ook?" ✓":""):""}</span>`:`<span class="tag no">без исхода</span>`;
-  const tTag=p.t!=null?`<span class="tag ${played?(p.tok?"ok":"no"):""}">${p.t} гол.${played?(p.tok?" ✓":""):""}</span>`:`<span class="tag no">без тотала</span>`;
+  const tTag=p.t!=null?`<span class="tag ${played?(p.tok?"ok":"no"):""}">${tLabel(p.t)} гол.${played?(p.tok?" ✓":""):""}</span>`:`<span class="tag no">без тотала</span>`;
   const pts=played?`<span class="pts ${p.pts>0?"win":""}">${p.pts>0?"+":""}${p.pts??0}</span>`:"";
   return `<div class="my"><span class="lab">Ваш прогноз</span><span class="tags">${oTag}${tTag}</span>${pts}</div>`;
 }
@@ -449,7 +451,7 @@ function bannerHtml(){
   if(ov.auth==="expired")return `<div class="banner err"><b>Сессия устарела</b><p>Закройте приложение и откройте его заново.</p></div>`;
   if(ov.auth==="bot_token_not_set")return `<div class="banner err"><b>Конкурс ещё не запущен</b><p>Организатор не завершил настройку. Загляните позже.</p></div>`;
   if(ov.auth==="bad_hash"||ov.auth==="bad_init_data")return `<div class="banner err"><b>Не удалось войти</b><p>Не получилось подтвердить аккаунт Telegram. Откройте приложение через бота.</p></div>`;
-  if(ov.auth==="ok"&&!ov.registered)return `<div class="banner"><b>Участвуйте в конкурсе прогнозов</b><p>Угадывайте исход и точное число голов в матчах турнира. Лучший по очкам получит призы от спонсоров.</p><button class="cta" data-act="register">Участвовать</button><small>Нажимая кнопку, вы соглашаетесь, что ваше имя и @username будут видны в таблице лидеров.</small></div>`;
+  if(ov.auth==="ok"&&!ov.registered)return `<div class="banner"><b>Участвуйте в конкурсе прогнозов</b><p>Угадывайте исход и количество голов в матчах турнира. Лучший по очкам получит призы от спонсоров.</p><button class="cta" data-act="register">Участвовать</button><small>Нажимая кнопку, вы соглашаетесь, что ваше имя и @username будут видны в таблице лидеров.</small></div>`;
   return "";
 }
 function matchesHtml(){
@@ -559,12 +561,12 @@ function rulesHtml(){
   <div class="rules">
    <div class="card"><h2 class="mono">Очки за матч</h2><table class="pt-table">
      <tr><td>Угадан исход (П1 / Х / П2)</td><td>+1</td></tr>
-     <tr><td>Угадано точное число голов в матче</td><td>+1</td></tr>
+     <tr><td>Угадан диапазон голов в матче</td><td>+1</td></tr>
      <tr><td>Бонус, если угаданы оба прогноза</td><td>+1</td></tr>
      <tr><td>Максимум за матч группового этапа</td><td>3</td></tr>
      <tr><td>Матчи плей-офф: все очки ×${MULT}</td><td>до ${3*MULT}</td></tr></table></div>
    <div class="card"><h2 class="mono">Как это работает</h2><ul>
-     <li>Выберите исход и точное число голов (сумма голов обеих команд) в каждом матче.</li>
+     <li>Выберите исход и диапазон голов (сумма голов обеих команд) в каждом матче: 0–3, 4–6, 7–9, 10–12 или 13+.</li>
      <li>Прогноз можно менять сколько угодно раз до закрытия приёма. Приём закрывается за ${lockH} ч до начала матча: так мы защищаемся от переносов и матчей, сыгранных раньше срока. Время закрытия указано в карточке матча.</li>
      <li>Если матч переносят, срок закрытия пересчитывается по новому времени.</li>
      <li>Все ваши прогнозы, реальный счёт и очки сохраняются во вкладке «История».</li>
@@ -586,7 +588,7 @@ function bodyHtml(){
   if(tab==="board")return bannerHtml()+boardHtml();
   if(tab==="rules")return rulesHtml();
   if(tab==="history")return historyHtml();
-  return `<div class="eyebrow">ПРОГНОЗЫ НА МАТЧИ</div><h1 class="mono">Угадай счёт</h1><p class="lead">Исход, точное число голов и призы от спонсоров.</p>`+bannerHtml()+matchesHtml();
+  return `<div class="eyebrow">ПРОГНОЗЫ НА МАТЧИ</div><h1 class="mono">Угадай счёт</h1><p class="lead">Исход, количество голов и призы от спонсоров.</p>`+bannerHtml()+matchesHtml();
 }
 function renderBody(){const el=$("body");if(el)el.innerHTML=bodyHtml()}
 function render(soft){
